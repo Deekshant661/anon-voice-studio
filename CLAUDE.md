@@ -1,0 +1,21 @@
+# anon-voice-studio
+
+Local web app: voice recording -> AI voice conversion -> 1080p MP4. Full spec: PLAN.md. Status: PROGRESS.md.
+
+## Stack
+- `web/` React + Vite + TS (proxies `/api` to the server; `vite --host` for phone access)
+- `server/` Node + Express 5 + TS, run with `tsx` (no build step)
+- `voice-service/` Python 3.10 (uv) FastAPI + Seed-VC (GPL-3.0, kept behind HTTP)
+- ffmpeg system binary. Local build has NO rubberband -> DSP uses asetrate/atempo.
+
+## Commands
+- `npm run dev` - server :3001 + web :5173
+- `npm run cli -- --audio in.m4a --bg pic.jpg --provider dsp --voice deep --out out.mp4`
+- `npm run check` - typecheck + oxlint + tests (node:test)
+
+## Rules
+- Voice conversion is the anonymity feature. DSP is a fallback and must be labeled "light disguise - not anonymous" everywhere.
+- Target voices: only openly licensed datasets (record dataset, speaker, license in voices.json) or provider library voices. Never a real identifiable person.
+- Spawn ffmpeg with argument arrays (`spawn`), never shell strings. Command builders are pure functions returning arrays, and they are unit tested.
+- Strip metadata (`-map_metadata -1`) on every output. Never log audio content.
+- Provider order (user decision): dsp + elevenlabs first, seedvc last.
