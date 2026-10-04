@@ -11,8 +11,8 @@ Plan amendments approved 2026-10-05 (see the end of PLAN.md discussion; summary 
 
 ## Milestones
 - [x] M0 Setup: `npm run dev` starts both; `/health` returns `{"ok":true}` directly and through the Vite proxy.
-- [ ] M1 CLI proof (dsp)
-- [ ] M6 ElevenLabs (moved up)
+- [x] M1 CLI proof (dsp): QA 2026-10-05 - length within 0.03 s, decodes clean, 'deep' pitch ratio measured 0.80, webm+gameplay path OK. Render uses `-t` not `-shortest` (x264 lookahead overshoot ~1.5 s).
+- [ ] M6 ElevenLabs (moved up; waiting on API key, so M3 goes first)
 - [ ] M3 Long audio
 - [ ] M4 Server API + jobs
 - [ ] M5 Web UI
@@ -24,3 +24,4 @@ Plan amendments approved 2026-10-05 (see the end of PLAN.md discussion; summary 
 ## Listening checklist
 | Provider | Voice | Changed? | Natural? | Notes |
 |---|---|---|---|---|
+| dsp | deep, higher, radio, robotic, muffled | pitch measured, ears pending | - | listen to out-*.mp4 from `npm run cli` |
