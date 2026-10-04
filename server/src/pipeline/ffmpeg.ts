@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
 
 /** Run ffmpeg/ffprobe with an argument array. onProgress gets out_time in seconds (needs `-progress pipe:1`). */
-export function run(bin: 'ffmpeg' | 'ffprobe', args: string[], onProgress?: (seconds: number) => void): Promise<string> {
+/** Resolves with stdout, or the stderr tail when `stderr` is set (for filters that report there, e.g. loudnorm). */
+export function run(bin: 'ffmpeg' | 'ffprobe', args: string[], onProgress?: (seconds: number) => void, stderr = false): Promise<string> {
   return new Promise((resolve, reject) => {
     const p = spawn(bin, ['-hide_banner', ...args]);
     let out = '';
@@ -13,7 +14,7 @@ export function run(bin: 'ffmpeg' | 'ffprobe', args: string[], onProgress?: (sec
     });
     p.stderr.on('data', (d: Buffer) => { err = (err + d.toString()).slice(-4000); });
     p.on('error', reject);
-    p.on('close', (code) => code === 0 ? resolve(out) : reject(new Error(`${bin} exited ${code}: ${err.trim().split('\n').slice(-3).join(' | ')}`)));
+    p.on('close', (code) => code === 0 ? resolve(stderr ? err : out) : reject(new Error(`${bin} exited ${code}: ${err.trim().split('\n').slice(-3).join(' | ')}`)));
   });
 }
 
