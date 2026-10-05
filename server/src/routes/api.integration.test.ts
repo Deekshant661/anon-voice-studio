@@ -42,6 +42,10 @@ test('full flow over HTTP: upload -> previews -> render -> download -> delete', 
   assert.equal(voices.anonymous, false);
   assert.ok(voices.voices.length >= 4);
 
+  // cost shown before rendering: 25 s through ElevenLabs ~ 417 credits; DSP is free
+  assert.deepEqual(await (await fetch(`${base}/api/projects/${id}/estimate?provider=elevenlabs`)).json(), { minutes: 0.4, credits: 417 });
+  assert.equal((await (await fetch(`${base}/api/projects/${id}/estimate?provider=dsp`)).json()).credits, 0);
+
   const pv = await fetch(`${base}/api/projects/${id}/previews`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ provider: 'dsp', voiceIds: ['deep', 'higher', 'nope'] }),
   });
@@ -54,7 +58,9 @@ test('full flow over HTTP: upload -> previews -> render -> download -> delete', 
   const rv = await fetch(`${base}/api/projects/${id}/render`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ provider: 'dsp', voiceId: 'deep', roomTone: true }),
   });
-  const rj = await waitJob((await rv.json()).jobId);
+  const rvBody = await rv.json();
+  assert.deepEqual(rvBody.estimate, { minutes: 0.4, credits: 0 });
+  const rj = await waitJob(rvBody.jobId);
   assert.equal(rj.status, 'done', rj.error);
   assert.ok(Math.abs(rj.result.seconds - 25) < 0.2);
   const dl = await fetch(`${base}/api/files/${id}/video.mp4?download=1`);

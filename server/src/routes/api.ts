@@ -15,6 +15,7 @@ for (const d of Object.values(dirs)) mkdirSync(d, { recursive: true });
 restore(dirs.work);
 
 const MB = 1024 * 1024;
+const DEFAULT_PROVIDER = process.env.DEFAULT_PROVIDER || 'elevenlabs';
 const upload = multer({ dest: join(dirs.uploads, '_incoming'), limits: { fileSize: 2048 * MB, files: 2 } });
 const renders = new Queue(1, dirs.work);
 const previews = new Queue(1, dirs.work); // each preview job converts 2 voices at once => 2 total (plan: GPU limit 2)
@@ -92,20 +93,22 @@ api.post('/projects', upload.fields([{ name: 'audio', maxCount: 1 }, { name: 'ba
 });
 
 api.get('/voices', async (req, res) => {
-  const id = String(req.query.provider ?? process.env.DEFAULT_PROVIDER ?? 'dsp');
+  const id = String(req.query.provider ?? DEFAULT_PROVIDER);
   try {
     const p = getProvider(id);
     res.json({ provider: p.id, anonymous: p.anonymous, voices: await p.listVoices() });
   } catch (e) { fail(res, 400, (e as Error).message); }
 });
 
-api.get('/providers', (_req, res) => { res.json(providerIds().map((id) => ({ id, anonymous: getProvider(id).anonymous }))); });
+api.get('/providers', (_req, res) => {
+  res.json({ default: DEFAULT_PROVIDER, providers: providerIds().map((id) => ({ id, anonymous: getProvider(id).anonymous, creditsPerMinute: getProvider(id).creditsPerMinute ?? 0 })) });
+});
 
 api.post('/projects/:id/previews', (req, res) => {
   const project = loadProject(req.params.id);
   if (!project) return fail(res, 404, 'project not found');
   if (!existsSync(project.audio)) return fail(res, 410, GONE);
-  const { provider = 'dsp', voiceIds } = req.body ?? {};
+  const { provider = DEFAULT_PROVIDER, voiceIds } = req.body ?? {};
   let p;
   try { p = getProvider(String(provider)); } catch (e) { return fail(res, 400, (e as Error).message); }
   if (!Array.isArray(voiceIds) || voiceIds.length === 0 || voiceIds.length > 8 || !voiceIds.every((v) => typeof v === 'string' && NAME.test(v))) {
@@ -136,11 +139,24 @@ api.post('/projects/:id/previews', (req, res) => {
   res.status(202).json({ jobId: job.id });
 });
 
+/** Rough cost of a full render, shown before spending credits. Previews are excluded (20 s per voice). */
+function estimate(project: Project, providerId: string) {
+  const minutes = Math.round((project.duration / 60) * 10) / 10;
+  const perMin = getProvider(providerId).creditsPerMinute;
+  return { minutes, credits: perMin ? Math.ceil((project.duration / 60) * perMin) : 0 };
+}
+
+api.get('/projects/:id/estimate', (req, res) => {
+  const project = loadProject(req.params.id);
+  if (!project) return fail(res, 404, 'project not found');
+  try { res.json(estimate(project, String(req.query.provider ?? DEFAULT_PROVIDER))); } catch (e) { fail(res, 400, (e as Error).message); }
+});
+
 api.post('/projects/:id/render', (req, res) => {
   const project = loadProject(req.params.id);
   if (!project) return fail(res, 404, 'project not found');
   if (!existsSync(project.audio)) return fail(res, 410, GONE);
-  const { provider = 'dsp', voiceId, roomTone = false, cleanup = true, keepOriginals = false } = req.body ?? {};
+  const { provider = DEFAULT_PROVIDER, voiceId, roomTone = false, cleanup = true, keepOriginals = false } = req.body ?? {};
   let p;
   try { p = getProvider(String(provider)); } catch (e) { return fail(res, 400, (e as Error).message); }
   if (typeof voiceId !== 'string' || !NAME.test(voiceId)) return fail(res, 400, 'voiceId required');
@@ -169,7 +185,7 @@ api.post('/projects/:id/render', (req, res) => {
       rmSync(work, { recursive: true, force: true }); // clean.wav + chunks never outlive the job
     }
   });
-  res.status(202).json({ jobId: job.id });
+  res.status(202).json({ jobId: job.id, estimate: estimate(project, p.id) });
 });
 
 api.get('/jobs/:jobId', (req, res) => {

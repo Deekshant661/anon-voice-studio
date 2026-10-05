@@ -1,7 +1,8 @@
 import { dsp } from './dsp.ts';
+import { elevenlabs } from './elevenlabs.ts';
 import type { VoiceProvider } from './provider.ts';
 
-const providers: Record<string, VoiceProvider> = { dsp };
+const providers: Record<string, VoiceProvider> = { elevenlabs, dsp };
 
 export const providerIds = () => Object.keys(providers);
 
