@@ -19,3 +19,9 @@ Local web app: voice recording -> AI voice conversion -> 1080p MP4. Full spec: P
 - Spawn ffmpeg with argument arrays (`spawn`), never shell strings. Command builders are pure functions returning arrays, and they are unit tested.
 - Strip metadata (`-map_metadata -1`) on every output. Never log audio content.
 - Provider order (user decision): dsp + elevenlabs first, seedvc last.
+
+## Design System
+Always read DESIGN.md before making any visual or UI decisions.
+All font choices, colors, spacing, and aesthetic direction are defined there.
+Do not deviate without explicit user approval.
+In QA mode, flag any code that does not match DESIGN.md.

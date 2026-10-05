@@ -1,5 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, extname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { Router, type Request, type Response } from 'express';
 import multer from 'multer';
@@ -9,7 +10,9 @@ import { probe, run } from '../pipeline/ffmpeg.ts';
 import { convertLong } from '../pipeline/longform.ts';
 import { getProvider, providerIds } from '../voice/index.ts';
 
-const DATA = resolve(process.env.DATA_DIR ?? 'data');
+// Relative DATA_DIR is resolved from the repo root, not the cwd (npm workspaces run the server from server/).
+const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+const DATA = resolve(ROOT, process.env.DATA_DIR ?? 'data');
 const dirs = { uploads: join(DATA, 'uploads'), work: join(DATA, 'work'), outputs: join(DATA, 'outputs') };
 for (const d of Object.values(dirs)) mkdirSync(d, { recursive: true });
 restore(dirs.work);
@@ -64,10 +67,13 @@ api.post('/projects', upload.fields([{ name: 'audio', maxCount: 1 }, { name: 'ba
     if (!audio) return fail(res, 400, 'audio file required');
     if (audio.size > 500 * MB) return fail(res, 413, 'audio over 500 MB');
     if (!['image', 'video', 'black'].includes(bgType)) return fail(res, 400, 'bgType must be image, video or black');
-    if (bgType !== 'black' && !bg) return fail(res, 400, 'background file required');
+    // "Same as last time": reuse a previous project's background instead of uploading it again.
+    const from = req.body.bgFrom ? loadProject(String(req.body.bgFrom)) : undefined;
+    if (req.body.bgFrom && (!from || !existsSync(from.background))) return fail(res, 404, 'previous background is gone; pick it again');
+    if (bgType !== 'black' && !bg && !from) return fail(res, 400, 'background file required');
     const a = await check(audio.path, 'audio');
     if (typeof a === 'string') return fail(res, 400, `audio: ${a}`);
-    if (bg && bgType !== 'black') {
+    if (bg && bgType !== 'black' && !from) {
       const b = await check(bg.path, bgType);
       if (typeof b === 'string') return fail(res, 400, `background: ${b}`);
     }
@@ -78,13 +84,17 @@ api.post('/projects', upload.fields([{ name: 'audio', maxCount: 1 }, { name: 'ba
     const audioPath = join(up, `audio${extname(audio.originalname).replace(/[^\w.]/g, '').slice(0, 6)}`);
     renameSync(audio.path, audioPath);
     let bgPath = join(up, 'background.png');
-    if (bgType === 'black') {
+    if (from) {
+      bgPath = join(up, basename(from.background));
+      copyFileSync(from.background, bgPath);
+    } else if (bgType === 'black') {
       await run('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'color=c=black:s=1920x1080', '-frames:v', '1', bgPath]);
     } else {
       bgPath = join(up, `background${extname(bg!.originalname).replace(/[^\w.]/g, '').slice(0, 6)}`);
       renameSync(bg!.path, bgPath);
     }
-    const project: Project = { id, audio: audioPath, background: bgPath, bgType: bgType === 'black' ? 'image' : bgType, duration: a.duration };
+    const finalType: BgType = from ? from.bgType : bgType === 'black' ? 'image' : bgType;
+    const project: Project = { id, audio: audioPath, background: bgPath, bgType: finalType, duration: a.duration };
     writeFileSync(projectFile(id), JSON.stringify(project, null, 2));
     res.status(201).json({ id, duration: a.duration, bgType: project.bgType });
   } finally {

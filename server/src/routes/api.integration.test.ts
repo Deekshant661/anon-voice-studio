@@ -67,6 +67,17 @@ test('full flow over HTTP: upload -> previews -> render -> download -> delete', 
   assert.equal(dl.status, 200);
   assert.match(dl.headers.get('content-disposition') ?? '', /anon-voice-video\.mp4/);
 
+  // "same as last time": a new project can reuse this project's background
+  const again = new FormData();
+  again.append('audio', file(audio, 'audio/mp4'), 'in.m4a');
+  again.append('bgFrom', id);
+  const reused = await fetch(`${base}/api/projects`, { method: 'POST', body: again });
+  assert.equal(reused.status, 201);
+  const bad2 = new FormData();
+  bad2.append('audio', file(audio, 'audio/mp4'), 'in.m4a');
+  bad2.append('bgFrom', '00000000-0000-0000-0000-000000000000');
+  assert.equal((await fetch(`${base}/api/projects`, { method: 'POST', body: bad2 })).status, 404);
+
   // privacy: after a render without keepOriginals, no copy of the real voice remains
   assert.equal((await fetch(`${base}/api/files/${id}/original.wav`)).status, 404);
   assert.equal((await fetch(`${base}/api/projects/${id}/render`, {

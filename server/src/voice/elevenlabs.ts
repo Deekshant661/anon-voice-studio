@@ -18,8 +18,7 @@ const CURATED: { id: string; name: string; description: string }[] = [
 ];
 const ALLOWED = new Set(CURATED.map((v) => v.id));
 
-/** Voice changer bills by input duration: ~1,000 credits per minute (published rate; the account counter had not
- *  moved right after test conversions, so this is unverified - see PROGRESS.md). */
+/** Voice changer bills by input duration: 1,000 credits per minute (verified 2026-10-06: 94.9 s converted -> 1,583 credits). */
 export const CREDITS_PER_MINUTE = 1000;
 
 const MESSAGES: Record<string, string> = {
