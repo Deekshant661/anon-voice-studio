@@ -7,7 +7,8 @@ Local web app: voice recording -> AI voice conversion -> 1080p MP4. Full spec: P
 - `web/` React + Vite + TS (proxies `/api` to the server; `vite --host` for phone access)
 - `server/` Node + Express 5 + TS, run with `tsx` (no build step)
 - `voice-service/` Python 3.10 (uv) FastAPI + Seed-VC (GPL-3.0, kept behind HTTP)
-- ffmpeg system binary. Local build has NO rubberband -> DSP uses asetrate/atempo.
+- ffmpeg system binary on PATH (any OS). DSP uses asetrate/atempo so it works without rubberband.
+- Cross-platform (Windows/macOS/Linux): build paths with node:path, temp dirs with os.tmpdir(), spawn binaries without a shell, keep npm scripts shell-agnostic (quote globs).
 
 ## Commands
 - `npm run dev` - server :3001 + web :5173

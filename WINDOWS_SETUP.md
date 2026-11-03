@@ -53,7 +53,7 @@ nvidia-smi         # prints your NVIDIA GPU + driver if you have one; needed for
 ```
 
 - If `libx264` is missing, the ffmpeg you got is not the full build. Reinstall `Gyan.FFmpeg` (not `Gyan.FFmpeg.Essentials`).
-- `rubberband` is optional. The app was built on a Mac without it, and the DSP presets use `asetrate`/`atempo` instead.
+- `rubberband` is optional on every OS: the DSP presets use `asetrate`/`atempo`.
 - If `nvidia-smi` is "not recognized", the laptop has no NVIDIA GPU or no driver. Seed-VC will still run on CPU, just slowly (section 6).
 
 ---
@@ -139,7 +139,7 @@ server/src/voice/seedvc.ts   VoiceProvider that calls VOICE_SERVICE_URL; registe
 - **V1 parameter names:** `diffusion_steps` (default 25; 4-10 = faster), `length_adjust` (1.0), `inference_cfg_rate` (0.7), `f0_condition` (False for speech), `auto_f0_adjust`, `semi_tone_shift`, `fp16` (True). Map the API's `pitch_shift` to `semi_tone_shift`.
 - **V2 has `anonymization_only`**: it converts to a non-specific voice with no reference clip. If it fits in GPU memory, offer it as a 7th voice, "Anonymous (V2)". That replaces the "blended voices" idea in PLAN.md section 5.
 - Reference clips: 1-30 s. Python 3.10 recommended. Windows is supported.
-- Device: auto-detect `cuda` / `cpu` (`mps` is Mac only).
+- Device: auto-detect in order `cuda` (NVIDIA), `mps` (Apple Silicon), `cpu`, so the service runs on any OS.
 - **Licence: Seed-VC is GPL-3.0.** Fine for personal use. Keep it as a separate process behind HTTP (never import it into the Node server) and note this in the README.
 
 ### 6.3 Target voices: legal rules (non-negotiable)
@@ -192,7 +192,7 @@ uv run uvicorn app:app --host 127.0.0.1 --port 8000
 - `DATA_DIR` resolves from the repo root (npm workspaces run the server from `server/`).
 - The test script's glob is quoted so Node expands it (works in Windows `cmd`).
 - oxlint shows 2 `react(refs)` warnings in `web/src/App.tsx`. They're false positives: the handlers touch the audio ref only on click.
-- macOS-only test fixtures used the `say` command. On Windows, make fixtures with ffmpeg (`-f lavfi -i sine=...`) or use a real phone recording.
+- Tests generate their own fixtures with ffmpeg (`-f lavfi -i sine=...`), so they run on any OS. For manual tests, use a real phone recording.
 
 ---
 
