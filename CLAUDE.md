@@ -1,6 +1,7 @@
 # anon-voice-studio
 
 Local web app: voice recording -> AI voice conversion -> 1080p MP4. Full spec: PLAN.md. Status: PROGRESS.md.
+**Start here on a new machine/session: WINDOWS_SETUP.md** (setup, how to work, M2 plan, known gotchas).
 
 ## Stack
 - `web/` React + Vite + TS (proxies `/api` to the server; `vite --host` for phone access)
@@ -18,7 +19,9 @@ Local web app: voice recording -> AI voice conversion -> 1080p MP4. Full spec: P
 - Target voices: only openly licensed datasets (record dataset, speaker, license in voices.json) or provider library voices. Never a real identifiable person.
 - Spawn ffmpeg with argument arrays (`spawn`), never shell strings. Command builders are pure functions returning arrays, and they are unit tested.
 - Strip metadata (`-map_metadata -1`) on every output. Never log audio content.
-- Provider order (user decision): dsp + elevenlabs first, seedvc last.
+- Provider order (user decision): dsp + elevenlabs first, seedvc last (seedvc = next, on Windows).
+- ElevenLabs testing: clips of 20 s or less only; never a full-length recording without asking. Never print/log/commit the API key.
+- Workflow: branch per milestone, /review then /qa against the acceptance check, commit, update PROGRESS.md. Push only to origin (private personal repo); merge to main only with the owner's OK.
 
 ## Design System
 Always read DESIGN.md before making any visual or UI decisions.

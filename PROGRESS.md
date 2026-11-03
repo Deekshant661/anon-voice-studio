@@ -27,10 +27,15 @@ Plan amendments approved 2026-10-05 (see the end of PLAN.md discussion; summary 
   - Bugs found and fixed while driving it: (1) the shortcut showed stale prefs after a render in the same session; (2) relative DATA_DIR resolved to server/data (npm runs from server/), now resolved from the repo root.
   - `npm run dev` serves on the LAN (vite --host); checked http://192.168.225.6:5173 from this Mac. **On your phone: same Wi-Fi, open http://<this Mac's IP>:5173.**
   - oxlint: 2 react(refs) warnings in App.tsx are false positives (handlers that touch the audio ref only on click).
-- [ ] M2 Seed-VC
+- [ ] M2 Seed-VC: next, on Windows (WINDOWS_SETUP.md section 6)
+
+## Status 2026-11-03
+- Code moved to a private personal repo: https://github.com/Deekshant661/anon-voice-studio (commits authored as deekshant661@gmail.com). `main` = all milestones through M5 + M6.
+- Next work happens on the owner's **Windows laptop**: see **WINDOWS_SETUP.md** (setup, phone access, M2 Seed-VC plan, gotchas).
+- Credits: ElevenLabs free tier, 1,583 of 10,000 used.
 
 ## Blockers / next
-- Milestones are stacked branches (m1-cli -> m3-long-audio -> ...); nothing merged to main (global rule: never merge).
+- Milestone branches were stacked; on 2026-11-03 main was fast-forwarded to m5-web-ui (owner's choice). Going forward: one branch per milestone off main, push to origin, merge only with the owner's OK.
 
 ## Listening checklist
 | Provider | Voice | Changed? | Natural? | Notes |
