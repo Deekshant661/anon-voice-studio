@@ -3,7 +3,31 @@
 This file lets you, or a fresh Claude Code session, continue the project on the Windows laptop with no memory of the original chat. Read it top to bottom once. Then read `PROGRESS.md` (what's done, with evidence), `PLAN.md` (the original spec) and `CLAUDE.md` (rules for agents).
 
 > **Starting a new Claude Code session on Windows?** Paste this as your first message:
-> "Read WINDOWS_SETUP.md, PROGRESS.md, PLAN.md, CLAUDE.md and DESIGN.md in full. Then do section 5 (verify the existing app on this machine) and report back before starting M2 (section 6)."
+> The full prompt is in `WINDOWS_CLAUDE_PROMPT.md` (copy everything below its line).
+
+---
+
+## 0. What this app is for (the owner's goal)
+
+The owner wants to post videos to YouTube **without anyone recognizing their voice**. The routine they're aiming for:
+
+1. Record a voice note on the phone.
+2. Open this app from the phone, over home Wi-Fi, on the laptop running it.
+3. Pick a background: a still image, a looping gameplay clip, or a black screen.
+4. Hear 20-second previews of the recording in a few different AI voices, and pick one.
+5. The app re-speaks the **whole** recording in that voice and renders a 1080p MP4.
+6. Download it and upload it to YouTube by hand.
+
+After the first time, "Same as last time" makes this **choose a file plus one tap**.
+
+**Key principles (from PLAN.md):**
+- **Real anonymity means AI voice conversion**: the same words re-spoken in a different voice. Pitch and robot effects keep your accent and rhythm and can be partly reversed, so they're only a free fallback, always labeled "light disguise, not anonymous".
+- Runs **locally**: no accounts, no cloud hosting, no auto-upload to YouTube.
+- **Privacy:** the original recording is deleted after rendering (unless you choose to keep it), no audio is logged, and all metadata is stripped from outputs.
+- **Legal:** AI target voices come only from stock/library voices or openly licensed datasets, never a real, identifiable person.
+- **Cost:** prefer free (Seed-VC on your own GPU); ElevenLabs is the paid, high-quality option.
+
+**Plan of record:** M0 scaffold, M1 CLI, M2 Seed-VC, M3 long audio, M4 server, M5 web UI, M6 ElevenLabs, M7 extras. The full spec is in `PLAN.md`. Built in this order so far: M0, M1, M3, M4, M6, M5. **M2 is next**, then M7 only if the owner asks.
 
 ---
 
