@@ -42,7 +42,7 @@ After the first time, "Same as last time" makes this **choose a file plus one ta
 | M6 ElevenLabs provider | done, tested against the real API |
 | M5 Web UI (phone-first) | done, tested in a headless browser. **Not yet tried on a real phone.** |
 | **M2 Seed-VC voice service** | **built and working on branch `m2-seedvc` (2026-11-16), not merged.** Left: owner listens, `/review`, `/qa`. See section 6.6 |
-| M7 Extras (subtitles, title card, thumbnails, batch) | only after the owner confirms M5 works for them |
+| M7 Extras | **batch mode built** on branch `m7-extras` (2026-11-16); title card, thumbnail and subtitles dropped by the owner |
 
 `main` contains everything. The `m1-cli` ... `m5-web-ui` branches are the milestone history and can be ignored.
 

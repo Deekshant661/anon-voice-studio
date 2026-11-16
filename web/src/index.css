@@ -63,6 +63,8 @@ header p { color: var(--muted); margin: 0 0 40px; }
 .card .text { flex: 1; }
 .card .check { color: var(--primary); font-weight: 600; }
 .card.failed { cursor: default; opacity: 0.6; }
+.card.item { cursor: default; }
+.card a.edit { display: flex; align-items: center; text-decoration: none; }
 .play { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--border); background: var(--raised); cursor: pointer; display: grid; place-items: center; }
 .play svg { width: 18px; height: 18px; fill: var(--text); }
 

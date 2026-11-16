@@ -81,11 +81,14 @@ export default function App() {
   const [error, setError] = useState('')
 
   // Step 1
-  const [audioFile, setAudioFile] = useState<File | null>(null)
+  const [audioFiles, setAudioFiles] = useState<File[]>([]) // several = batch: same voice and background for all
+  const audioFile = audioFiles[0] ?? null
   const [bgMode, setBgMode] = useState<BgMode>(last?.bgMode ?? 'black')
   const [bgFile, setBgFile] = useState<File | null>(null)
   const [uploadPct, setUploadPct] = useState<number | null>(null)
-  const [project, setProject] = useState<Project | null>(null)
+  const [projects, setProjects] = useState<Project[]>([]) // one per recording, same order
+  const project = projects[0] ?? null // previews use the first recording
+  const batch = audioFiles.length > 1
   const bgPreview = useMemo(() => (bgFile ? URL.createObjectURL(bgFile) : ''), [bgFile])
   useEffect(() => () => { if (bgPreview) URL.revokeObjectURL(bgPreview) }, [bgPreview])
 
@@ -104,7 +107,8 @@ export default function App() {
   const [cleanup, setCleanup] = useState(true)
   const [keepOriginals, setKeepOriginals] = useState(false)
   const [estimate, setEstimate] = useState<{ minutes: number; credits: number } | null>(null)
-  const [renderJob, setRenderJob] = useState<Job | null>(null)
+  const [jobs, setJobs] = useState<Job[]>([]) // one render job per project
+  const renderJob = jobs[0] ?? null
   const [originalsDeleted, setOriginalsDeleted] = useState(false)
 
   const prov = providers.find((p) => p.id === provider)
@@ -128,9 +132,11 @@ export default function App() {
   }, [provider, last])
 
   useEffect(() => {
-    if (step !== 3 || !project || !provider) return
-    api<{ minutes: number; credits: number }>(`/projects/${project.id}/estimate?provider=${provider}`).then(setEstimate).catch(() => setEstimate(null))
-  }, [step, project, provider])
+    if (step !== 3 || !projects.length || !provider) return
+    Promise.all(projects.map((p) => api<{ minutes: number; credits: number }>(`/projects/${p.id}/estimate?provider=${provider}`)))
+      .then((all) => setEstimate({ minutes: Math.round(all.reduce((n, e) => n + e.minutes, 0) * 10) / 10, credits: all.reduce((n, e) => n + e.credits, 0) }))
+      .catch(() => setEstimate(null))
+  }, [step, projects, provider])
 
   const stopAudio = () => { audioRef.current?.pause(); setPlaying('') }
   function togglePlay(key: string, url: string) {
@@ -145,21 +151,29 @@ export default function App() {
   async function doUpload(sameAsLast: boolean) {
     if (!audioFile) return
     setError(''); setUploadPct(0)
-    const form = new FormData()
-    form.append('audio', audioFile)
-    if (sameAsLast && last && last.bgMode !== 'black') form.append('bgFrom', last.projectId)
-    else {
-      form.append('bgType', sameAsLast && last ? last.bgMode : bgMode)
-      if (!sameAsLast && bgMode !== 'black' && bgFile) form.append('background', bgFile)
-    }
+    const mode = sameAsLast && last ? last.bgMode : bgMode
+    const list: Project[] = []
     try {
-      const p = await upload(form, setUploadPct)
-      setProject(p)
+      for (const [i, file] of audioFiles.entries()) {
+        const form = new FormData()
+        form.append('audio', file)
+        // The background is uploaded once; later recordings copy it from the first project.
+        if (i > 0 && mode !== 'black') form.append('bgFrom', list[0].id)
+        else if (sameAsLast && last && mode !== 'black') form.append('bgFrom', last.projectId)
+        else {
+          form.append('bgType', mode)
+          if (!sameAsLast && mode !== 'black' && bgFile) form.append('background', bgFile)
+        }
+        list.push(await upload(form, (pct) => setUploadPct(Math.round((i * 100 + pct) / audioFiles.length))))
+      }
+      setProjects(list)
       if (sameAsLast && last) {
         setProvider(last.provider); setVoiceId(last.voiceId); setBgMode(last.bgMode)
         setStep(3)
       } else setStep(2)
     } catch (e) {
+      // Don't leave recordings that did upload sitting on the server.
+      for (const p of list) api(`/projects/${p.id}`, { method: 'DELETE' }).catch(() => {})
       setError((e as Error).message)
     } finally {
       setUploadPct(null)
@@ -178,51 +192,59 @@ export default function App() {
   }
 
   async function render() {
-    if (!project) return
+    if (!projects.length) return
     setError(''); stopAudio()
-    try {
-      const { jobId } = await post<{ jobId: string }>(`/projects/${project.id}/render`, { provider, voiceId, roomTone, cleanup, keepOriginals })
-      setRenderJob({ status: 'queued', progress: 0, step: 'Queued' })
-      const j = await watchJob(jobId, setRenderJob)
-      if (j.status === 'error') setError(j.error ?? 'Render failed.')
-      else {
-        setOriginalsDeleted(!keepOriginals)
-        const name = voices.find((v) => v.id === voiceId)?.name ?? voiceId
-        // Each project holds its own copy of the background, so the newest one is what "same as last time" reuses.
-        const next = { provider, voiceId, voiceName: name, bgMode, projectId: project.id }
-        saveLast(next)
-        setLast(next)
-      }
-    } catch (e) { setError((e as Error).message) }
+    const setJob = (i: number, j: Job) => setJobs((cur) => cur.map((c, k) => (k === i ? j : c)))
+    setJobs(projects.map(() => ({ status: 'queued', progress: 0, step: 'Waiting' })))
+    let lastDone = ''
+    // One at a time: the server renders one video at a time anyway, and a failure doesn't stop the rest.
+    for (const [i, p] of projects.entries()) {
+      let j: Job
+      try {
+        const { jobId } = await post<{ jobId: string }>(`/projects/${p.id}/render`, { provider, voiceId, roomTone, cleanup, keepOriginals })
+        j = await watchJob(jobId, (u) => setJob(i, u))
+      } catch (e) { j = { status: 'error', progress: 0, step: '', error: (e as Error).message } }
+      setJob(i, j)
+      if (j.status === 'done') lastDone = p.id
+      else if (!batch) setError(j.error ?? 'Render failed.')
+    }
+    if (!lastDone) return
+    setOriginalsDeleted(!keepOriginals)
+    const name = voices.find((v) => v.id === voiceId)?.name ?? voiceId
+    // Each project holds its own copy of the background, so the newest one is what "same as last time" reuses.
+    const next = { provider, voiceId, voiceName: name, bgMode, projectId: lastDone }
+    saveLast(next)
+    setLast(next)
   }
 
   async function deleteOriginals() {
-    if (!project) return
-    try { await api(`/projects/${project.id}/originals`, { method: 'DELETE' }); setOriginalsDeleted(true) } catch (e) { setError((e as Error).message) }
+    try { for (const p of projects) await api(`/projects/${p.id}/originals`, { method: 'DELETE' }); setOriginalsDeleted(true) } catch (e) { setError((e as Error).message) }
   }
 
   function startOver() {
     stopAudio()
-    setStep(1); setProject(null); setAudioFile(null); setBgFile(null); setPreviewJob(null); setVoiceId('')
-    setRenderJob(null); setEstimate(null); setOriginalsDeleted(false); setError('')
+    setStep(1); setProjects([]); setAudioFiles([]); setBgFile(null); setPreviewJob(null); setVoiceId('')
+    setJobs([]); setEstimate(null); setOriginalsDeleted(false); setError('')
   }
 
   const previews = (previewJob?.status === 'done' ? previewJob.result : undefined) as
     { original: string; files: Record<string, string>; errors: Record<string, string> } | undefined
   const previewBusy = previewJob?.status === 'queued' || previewJob?.status === 'running'
-  const rendering = renderJob?.status === 'queued' || renderJob?.status === 'running'
-  const rendered = renderJob?.status === 'done' ? (renderJob.result as { file: string }) : undefined
+  const rendering = jobs.some((j) => j.status === 'queued' || j.status === 'running')
+  const rendered = !batch && renderJob?.status === 'done' ? (renderJob.result as { file: string }) : undefined
+  const batchDone = batch && jobs.length > 0 && !rendering
+  const totalSeconds = projects.reduce((n, p) => n + p.duration, 0)
   const previewCredits = prov ? Math.ceil((Math.min(PREVIEW_SECONDS, project?.duration ?? PREVIEW_SECONDS) / 60) * prov.creditsPerMinute * picked.length) : 0
   const voiceName = voices.find((v) => v.id === voiceId)?.name ?? (last?.voiceId === voiceId ? last.voiceName : voiceId)
   const needsBgFile = bgMode !== 'black' && !bgFile
-  const fileUrl = (name: string) => `/api/files/${project?.id}/${name}`
+  const fileUrl = (name: string, id = project?.id) => `/api/files/${id}/${name}`
 
   // The one primary action for the current step, pinned in the thumb zone on phones.
   let action: { label: string; onClick: () => void; disabled?: boolean; hint?: string } | null = null
   if (step === 1) action = { label: uploadPct !== null ? `Uploading… ${uploadPct}%` : 'Continue', onClick: () => doUpload(false), disabled: !audioFile || needsBgFile || uploadPct !== null, hint: !audioFile ? 'Choose a recording first' : needsBgFile ? 'Choose a background file, or use a black screen' : undefined }
   else if (step === 2 && !previews) action = { label: previewBusy ? previewJob!.step : `Generate ${picked.length} preview${picked.length === 1 ? '' : 's'}`, onClick: makePreviews, disabled: previewBusy || picked.length === 0, hint: prov ? `20-second clips · ${fmtCredits(previewCredits)}` : undefined }
   else if (step === 2) action = { label: voiceId ? `Use ${voiceName}` : 'Pick a voice', onClick: () => setStep(3), disabled: !voiceId }
-  else if (step === 3 && !rendered) action = { label: rendering ? 'Rendering…' : 'Render video', onClick: render, disabled: rendering || !voiceId, hint: estimate ? `${fmtTime(project?.duration ?? 0)} of audio · ${fmtCredits(estimate.credits)}` : undefined }
+  else if (step === 3 && !rendered && !batchDone) action = { label: rendering ? (batch ? `Rendering ${jobs.filter((j) => j.status === 'done' || j.status === 'error').length + 1} of ${jobs.length}…` : 'Rendering…') : batch ? `Render ${projects.length} videos` : 'Render video', onClick: render, disabled: rendering || !voiceId, hint: estimate ? `${fmtTime(totalSeconds)} of audio · ${fmtCredits(estimate.credits)}` : undefined }
 
   return (
     <main>
@@ -238,12 +260,12 @@ export default function App() {
           <span className="step-num">01</span><h2 id="s1">Recording</h2>
           {step > 1 && !rendering && <button className="edit" onClick={startOver}>Change</button>}
         </div>
-        {step > 1 && <p className="summary">{audioFile?.name} · <span className="mono">{fmtTime(project?.duration ?? 0)}</span> · {bgMode === 'black' ? 'black screen' : bgMode === 'image' ? 'still image' : 'gameplay video'}</p>}
+        {step > 1 && <p className="summary">{batch ? `${audioFiles.length} recordings` : audioFile?.name} · <span className="mono">{fmtTime(totalSeconds)}</span> · {bgMode === 'black' ? 'black screen' : bgMode === 'image' ? 'still image' : 'gameplay video'}</p>}
         <div className="step-body">
           <label className={`drop ${audioFile ? 'filled' : ''}`}>
-            <input type="file" accept="audio/*,video/webm,video/mp4,video/3gpp,.m4a,.mp3,.wav,.webm,.aac,.amr,.ogg,.opus,.flac,.3gp,.mp4" onChange={(e) => setAudioFile(e.target.files?.[0] ?? null)} aria-label="Voice recording" />
-            <strong>{audioFile ? audioFile.name : 'Choose a voice recording'}</strong>
-            <span>{audioFile ? `${(audioFile.size / 1048576).toFixed(1)} MB · tap to change` : 'm4a, mp3, wav or webm, from your phone or computer'}</span>
+            <input type="file" accept="audio/*,video/webm,video/mp4,video/3gpp,.m4a,.mp3,.wav,.webm,.aac,.amr,.ogg,.opus,.flac,.3gp,.mp4" multiple onChange={(e) => setAudioFiles([...(e.target.files ?? [])])} aria-label="Voice recording" />
+            <strong>{batch ? `${audioFiles.length} recordings` : audioFile ? audioFile.name : 'Choose a voice recording'}</strong>
+            <span>{audioFile ? `${(audioFiles.reduce((n, f) => n + f.size, 0) / 1048576).toFixed(1)} MB · tap to change` : 'One recording, or several to make a video from each'}</span>
           </label>
 
           {last && audioFile && (
@@ -280,7 +302,7 @@ export default function App() {
       <section className={`step ${step < 2 ? 'locked' : step > 2 ? 'done' : ''}`} aria-labelledby="s2">
         <div className="step-head">
           <span className="step-num">02</span><h2 id="s2">Voice</h2>
-          {step > 2 && !rendering && !rendered && <button className="edit" onClick={() => setStep(2)}>Change</button>}
+          {step > 2 && !rendering && !rendered && !batchDone && <button className="edit" onClick={() => setStep(2)}>Change</button>}
         </div>
         {step > 2 && <p className="summary">{voiceName} · {PROVIDER_LABEL[provider] ?? provider}</p>}
         {step === 2 && (
@@ -291,6 +313,7 @@ export default function App() {
               ))}
             </div>
             {prov && !prov.anonymous && <DspWarning />}
+            {batch && <p className="summary">Previews use your first recording, {audioFile?.name}. The voice you pick is used for all {audioFiles.length}.</p>}
 
             {!previews && (
               <>
@@ -335,17 +358,40 @@ export default function App() {
         {step === 3 && (
           <div className="step-body">
             {prov && !prov.anonymous && <DspWarning />}
-            {!rendered && !rendering && (
+            {!rendered && !rendering && !batchDone && (
               <>
                 <label className="toggle"><span>Clean up audio<small>Remove hum and hiss, even out the level</small></span><input type="checkbox" checked={cleanup} onChange={(e) => setCleanup(e.target.checked)} /></label>
                 <label className="toggle"><span>Room tone<small>A faint background hush so the voice sounds less sterile</small></span><input type="checkbox" checked={roomTone} onChange={(e) => setRoomTone(e.target.checked)} /></label>
-                <label className="toggle"><span>Keep my original recording<small>Off: it is deleted as soon as the video is ready</small></span><input type="checkbox" checked={keepOriginals} onChange={(e) => setKeepOriginals(e.target.checked)} /></label>
+                <label className="toggle"><span>Keep my original recording<small>{batch ? 'Off: each one is deleted as soon as its video is ready' : 'Off: it is deleted as soon as the video is ready'}</small></span><input type="checkbox" checked={keepOriginals} onChange={(e) => setKeepOriginals(e.target.checked)} /></label>
                 {estimate && estimate.credits > 0 && (
                   <p className="note cost">This uses about <span className="mono">{estimate.credits.toLocaleString()}</span> ElevenLabs credits (<span className="mono">{estimate.minutes}</span> min of audio).</p>
                 )}
               </>
             )}
-            {rendering && <Progress job={renderJob!} />}
+            {rendering && !batch && <Progress job={renderJob!} />}
+            {batch && jobs.length > 0 && (
+              <>
+                <div className="cards">
+                  {jobs.map((j, i) => (
+                    <div key={projects[i].id} className={`card item ${j.status === 'error' ? 'failed' : ''}`}>
+                      <div className="text">
+                        <div className="name">{audioFiles[i]?.name}</div>
+                        <div className="desc" role="status">{j.status === 'done' ? `Ready · ${fmtTime(projects[i].duration)}` : j.status === 'error' ? (j.error ?? 'Render failed.') : j.status === 'running' ? `${j.step} · ${Math.round(j.progress)}%` : 'Waiting'}</div>
+                      </div>
+                      {j.status === 'done' && <a className="edit" href={`${fileUrl((j.result as { file: string }).file, projects[i].id)}?download=1`} download>Download</a>}
+                    </div>
+                  ))}
+                </div>
+                {batchDone && (
+                  <div className="stack">
+                    {originalsDeleted
+                      ? <p className="summary">Your original recordings have been deleted from this computer.</p>
+                      : jobs.some((j) => j.status === 'done') && <button className="btn quiet" onClick={deleteOriginals}>Delete originals</button>}
+                    <button className="btn quiet" onClick={startOver}>Make another</button>
+                  </div>
+                )}
+              </>
+            )}
             {rendered && project && (
               <>
                 <video className="result" src={fileUrl(rendered.file)} controls playsInline />

@@ -41,6 +41,13 @@ Plan amendments approved 2026-10-05 (see the end of PLAN.md discussion; summary 
   - Not done: Dockerfile is untested; nobody has listened to any output yet.
   - `.env` now has `DEFAULT_PROVIDER=seedvc`.
 
+- [x] M7 Extras (branch m7-extras), scope cut by the owner 2026-11-16 to **batch mode only** (title card and thumbnail dropped: YouTube offers frames itself; subtitles not wanted).
+  - Batch: pick several recordings in step 1; previews use the first one; the chosen voice, background and options apply to all; videos render one after another, each with its own status and Download link. Web-only change (web/src/App.tsx): every recording becomes its own project, later ones copy the background from the first (`bgFrom`), a failed upload deletes the ones already uploaded, and a failed render does not stop the rest.
+  - QA in a headless browser: 2 recordings (22.6 s + 8 s) + still image, Seed-VC, 3 previews, Harbor -> "Render 2 videos" -> both 1080p MP4s at 22.600 s and 8.000 s with the image, originals deleted, no console errors. 29 node tests pass.
+  - Not built: retry for a single failed recording in a batch (start over instead). The cost hint sums all recordings, so ElevenLabs shows the total credits before rendering.
+  - Also: the recording picker now accepts aac, amr, 3gp, ogg, opus, flac and mp4 (owner could not pick a phone recording).
+- Owner confirmed 2026-11-16: phone test works end to end with a still picture; 15 vs 25 diffusion steps sound the same, so 15 stays.
+
 ## Status 2026-11-16
 - M2 is functionally working on `m2-seedvc` (see above). Next: owner listens, then /review + /qa, then ask the owner about merging into main.
 - The laptop switched off without warning on 2026-11-15 during a benchmark (also once on 2026-11-10 before any GPU work). Cause unknown. `scripts/bench.py` now appends every step to `data/fixtures/bench/bench.log`, synced to disk.
