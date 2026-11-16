@@ -26,7 +26,7 @@ from fastapi.responses import Response
 HERE = Path(__file__).resolve().parent
 VOICES_DIR = HERE / "voices"
 MAX_UPLOAD_BYTES = int(os.environ.get("MAX_UPLOAD_MB", "200")) * 1024 * 1024
-DEFAULT_STEPS = int(os.environ.get("DIFFUSION_STEPS", "25"))
+DEFAULT_STEPS = int(os.environ.get("DIFFUSION_STEPS", "15"))
 OUT_SR = 22050
 log = logging.getLogger("voice-service")
 

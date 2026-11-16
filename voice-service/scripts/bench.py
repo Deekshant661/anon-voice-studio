@@ -28,8 +28,7 @@ def log(msg: str) -> None:
     print(msg, flush=True)
     if LOG:
         with LOG.open("a", encoding="utf-8") as f:
-            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {msg}
-")
+            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {msg}\n")
             f.flush()
             os.fsync(f.fileno())
 
