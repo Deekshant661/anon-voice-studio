@@ -241,7 +241,7 @@ export default function App() {
         {step > 1 && <p className="summary">{audioFile?.name} · <span className="mono">{fmtTime(project?.duration ?? 0)}</span> · {bgMode === 'black' ? 'black screen' : bgMode === 'image' ? 'still image' : 'gameplay video'}</p>}
         <div className="step-body">
           <label className={`drop ${audioFile ? 'filled' : ''}`}>
-            <input type="file" accept="audio/*,video/webm,.m4a,.mp3,.wav,.webm" onChange={(e) => setAudioFile(e.target.files?.[0] ?? null)} aria-label="Voice recording" />
+            <input type="file" accept="audio/*,video/webm,video/mp4,video/3gpp,.m4a,.mp3,.wav,.webm,.aac,.amr,.ogg,.opus,.flac,.3gp,.mp4" onChange={(e) => setAudioFile(e.target.files?.[0] ?? null)} aria-label="Voice recording" />
             <strong>{audioFile ? audioFile.name : 'Choose a voice recording'}</strong>
             <span>{audioFile ? `${(audioFile.size / 1048576).toFixed(1)} MB · tap to change` : 'm4a, mp3, wav or webm, from your phone or computer'}</span>
           </label>
