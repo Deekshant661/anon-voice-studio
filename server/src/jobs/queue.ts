@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export interface Job {
@@ -25,7 +25,11 @@ export function restore(workRoot: string) {
   mkdirSync(workRoot, { recursive: true });
   for (const p of readdirSync(workRoot)) {
     let files: string[] = [];
-    try { files = readdirSync(join(workRoot, p)).filter((f) => /^job-.*\.json$/.test(f)); } catch { continue; }
+    let entries: string[] = [];
+    try { entries = readdirSync(join(workRoot, p)); } catch { continue; }
+    // A render interrupted by a crash leaves its work dir (cleaned audio + chunks of the real voice) behind.
+    for (const d of entries.filter((f) => f.startsWith('render-'))) rmSync(join(workRoot, p, d), { recursive: true, force: true });
+    files = entries.filter((f) => /^job-.*\.json$/.test(f));
     for (const f of files) {
       const j = JSON.parse(readFileSync(join(workRoot, p, f), 'utf8')) as Job;
       if (j.status === 'queued' || j.status === 'running') Object.assign(j, { status: 'error', error: 'server restarted' });

@@ -1,7 +1,7 @@
 # Seed-VC voice service on an NVIDIA GPU (e.g. a rented RunPod / Vast.ai box). Build from voice-service/:
 #   git submodule update --init            # seed-vc/ must be checked out first
 #   docker build -t anon-voice-service .
-#   docker run --gpus all -p 8000:8000 -v avs-models:/models anon-voice-service
+#   docker run --gpus all -p 127.0.0.1:8000:8000 -v avs-models:/models anon-voice-service
 # Then point the app at it: VOICE_SERVICE_URL=http://<host>:8000 in .env (use an SSH tunnel; there is no auth).
 FROM nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04
 

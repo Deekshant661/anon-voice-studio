@@ -27,6 +27,7 @@ from audio import match_length
 HERE = Path(__file__).resolve().parent
 SEEDVC_DIR = HERE / "seed-vc"
 SR = 22050  # V1 small and V2 both run at 22.05 kHz
+MAX_SECONDS = int(os.environ.get("MAX_AUDIO_SECONDS", "600"))  # the Node server sends chunks of about a minute
 
 
 def default_model_dir() -> Path:
@@ -114,7 +115,7 @@ class Engine:
         self._load_v1()
         if enable_v2 is None:
             # V2 peaks at ~4.7 GB of VRAM: on a 4 GB card it spills into shared memory and runs ~7x slower than real time.
-            big_gpu = self.device.type == "cuda" and torch.cuda.get_device_properties(0).total_memory >= 7 * 2**30
+            big_gpu = self.device.type == "cuda" and torch.cuda.get_device_properties(self.device).total_memory >= 7 * 2**30
             enable_v2 = os.environ.get("ENABLE_V2", "1" if big_gpu else "0") == "1"
         self.v2 = None
         self.v2_error: str | None = None
@@ -160,7 +161,7 @@ class Engine:
 
         campplus_path = _load_from_hf("funasr/campplus", "campplus_cn_common.bin", config_filename=None)
         self.campplus = CAMPPlus(feat_dim=80, embedding_size=192)
-        self.campplus.load_state_dict(torch.load(campplus_path, map_location="cpu"))
+        self.campplus.load_state_dict(torch.load(campplus_path, map_location="cpu", weights_only=True))
         self.campplus.eval().to(self.device)
 
         self.vocoder = bigvgan.BigVGAN.from_pretrained("nvidia/bigvgan_v2_22khz_80band_256x", use_cuda_kernel=False)
@@ -300,10 +301,12 @@ class Engine:
     def convert(self, source_path: Path, voice: dict, voices_dir: Path, settings: Settings,
                 pitch_shift: float = 0.0) -> np.ndarray:
         """Convert `source_path` to `voice`; returns mono float32 at SR with the same duration as the input."""
-        source = librosa.load(str(source_path), sr=SR, mono=True)[0]
-        if source.size < SR // 10:
-            raise ValueError("audio is shorter than 0.1 s")
-        with self.lock:
+        if librosa.get_duration(path=str(source_path)) > MAX_SECONDS:
+            raise ValueError(f"audio is longer than {MAX_SECONDS} s; send it in chunks")
+        with self.lock:  # decode inside the lock so queued requests don't each hold a decoded clip in RAM
+            source = librosa.load(str(source_path), sr=SR, mono=True)[0]
+            if source.size < SR // 10:
+                raise ValueError("audio is shorter than 0.1 s")
             if voice.get("engine") == "v2":
                 if self.v2 is None:
                     raise RuntimeError(f"the anonymous voice is unavailable on this machine ({self.v2_error or 'V2 disabled'})")

@@ -114,7 +114,8 @@ def test_engine_errors_map_to_status_and_still_clean_up(voices_dir):
     eng = FakeEngine(fail=RuntimeError("CUDA out of memory. Tried to allocate"))
     with client(voices_dir, eng) as c:
         r = c.post("/convert", files={"audio": ("a.wav", wav_bytes())}, data={"voice_id": "basalt"})
-    assert r.status_code == 507 and "out of memory" in r.json()["detail"]
+    # Type only: exception text can hold local paths, so it stays in the service log.
+    assert r.status_code == 507 and r.json()["detail"] == "conversion failed: RuntimeError"
     assert not eng.calls[0][3].exists()
     eng = FakeEngine(fail=ValueError("audio is shorter than 0.1 s"))
     with client(voices_dir, eng) as c:
@@ -156,3 +157,8 @@ def test_match_length_pads_trims_and_stretches():
 def test_match_length_scales_down_overshoot_instead_of_clipping():
     out = match_length(np.array([0.5, -2.0, 1.0], dtype=np.float32), 3)
     assert abs(float(np.abs(out).max()) - 0.98) < 1e-6 and abs(out[0] / out[1] + 0.25) < 1e-6
+
+
+def test_browser_requests_are_refused(voices_dir):
+    r = client(voices_dir, FakeEngine()).get("/voices", headers={"Origin": "http://evil.example"})
+    assert r.status_code == 403

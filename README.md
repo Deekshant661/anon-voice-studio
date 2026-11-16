@@ -5,7 +5,7 @@ A local web app that turns a voice recording into a 1080p YouTube-ready MP4 in w
 **New machine or new session? Start with [WINDOWS_SETUP.md](WINDOWS_SETUP.md).** Status: [PROGRESS.md](PROGRESS.md). Spec: [PLAN.md](PLAN.md). Design: [DESIGN.md](DESIGN.md).
 
 ## Prerequisites
-- Node.js 20+ and npm
+- Node.js 22.9+ and npm (the scripts use `--env-file-if-exists`)
 - ffmpeg with libx264 on PATH (rubberband optional; DSP presets fall back to asetrate/atempo)
 - For the Seed-VC voice service: [uv](https://docs.astral.sh/uv/) (it installs Python 3.10 itself), ideally an NVIDIA GPU (4 GB VRAM is enough)
 - Optional: an ElevenLabs API key in `.env`
@@ -18,7 +18,7 @@ npm run check             # typecheck + lint + tests
 git submodule update --init   # Seed-VC source (voice-service/seed-vc)
 npm run dev:all           # server + web + Seed-VC voice service (or `npm run dev` without it)
 ```
-`npm run dev:all` = `npm run dev` + `npm run voice`. The first `npm run voice` installs the Python env (~5 GB incl. CUDA PyTorch) and downloads the models (~1.5 GB) into your per-user cache, not the repo: `%LOCALAPPDATA%non-voice-studio` on Windows, `~/Library/Caches/anon-voice-studio` on macOS, `~/.cache/anon-voice-studio` on Linux. The web app is at http://localhost:5173, also on your LAN for your phone.
+`npm run dev:all` = `npm run dev` + `npm run voice`. The first `npm run voice` installs the Python env (~5 GB incl. CUDA PyTorch) and downloads the models (~1.5 GB) into your per-user cache, not the repo: `%LOCALAPPDATA%\anon-voice-studio` on Windows, `~/Library/Caches/anon-voice-studio` on macOS, `~/.cache/anon-voice-studio` on Linux. The web app is at http://localhost:5173, also on your LAN for your phone.
 On your phone (same Wi-Fi): `http://<this computer's IP>:5173`. On Windows, allow Node.js through the firewall on Private networks.
 
 CLI: `npm run cli -- --audio in.m4a --bg pic.jpg --provider dsp --voice deep --out out.mp4`
@@ -26,7 +26,7 @@ CLI: `npm run cli -- --audio in.m4a --bg pic.jpg --provider dsp --voice deep --o
 ## Voice providers
 | Provider | Anonymous? | Cost |
 |---|---|---|
-| `seedvc` (default) | yes | free on your own GPU (`npm run voice`) |
+| `seedvc` (default in `.env.example`) | yes | free on your own GPU (`npm run voice`) |
 | `elevenlabs` | yes | 1,000 credits per minute of audio |
 | `dsp` | **no**: light disguise only | free |
 

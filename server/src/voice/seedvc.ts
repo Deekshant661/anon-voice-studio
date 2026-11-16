@@ -21,7 +21,8 @@ export function describeError(status: number, body: string): string {
   return `Seed-VC voice service error (HTTP ${status})${detail ? `: ${detail}` : '.'}`;
 }
 
-/** fetch with retry while the service is starting (network error / 502 / 503): 4 attempts, 1s/2s/4s backoff. */
+/** fetch with retry while the service is starting (connection refused / 502 / 503): 4 attempts, 1s/2s/4s backoff.
+ *  A connection that drops mid-request is not retried: that would rerun a conversion that can take minutes. */
 async function call(path: string, init: RequestInit, timeoutMs: number, retries = 3): Promise<Response> {
   const url = `${baseUrl()}${path}`;
   for (let attempt = 0; ; attempt++) {
@@ -29,7 +30,10 @@ async function call(path: string, init: RequestInit, timeoutMs: number, retries 
     try {
       res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
     } catch (e) {
-      if ((e as Error).name === 'TimeoutError') throw new Error(`Seed-VC took longer than ${Math.round(timeoutMs / 60000)} min and was stopped.`);
+      if ((e as Error).name === 'TimeoutError') throw new Error(`Seed-VC took longer than ${timeoutMs < 60_000 ? `${timeoutMs / 1000} s` : `${Math.round(timeoutMs / 60_000)} min`} and was stopped.`);
+      const cause = (e as { cause?: { code?: string; errors?: { code?: string }[] } }).cause;
+      const refused = (cause?.code ?? cause?.errors?.[0]?.code) === 'ECONNREFUSED';
+      if (!refused) throw new Error('The connection to the Seed-VC voice service dropped. Check that it is still running, then try again.');
       if (attempt >= retries) throw new Error(`The Seed-VC voice service is not reachable at ${baseUrl()}. ${START_HINT}`);
     }
     if (res) {

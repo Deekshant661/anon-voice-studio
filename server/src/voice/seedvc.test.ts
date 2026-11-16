@@ -21,7 +21,7 @@ function replies(...rs: Reply[]) {
   mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     calls.push({ url, init });
     const r = rs[Math.min(calls.length - 1, rs.length - 1)];
-    if (r === 'network') throw new TypeError('fetch failed');
+    if (r === 'network') throw new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } });
     return new Response(r.body ?? null, { status: r.status, headers: r.headers });
   });
 }

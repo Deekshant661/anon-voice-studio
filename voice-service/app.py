@@ -6,7 +6,8 @@ POST /convert  multipart: audio (file), voice_id, optional diffusion_steps (1-10
                -> audio/wav (mono 16-bit, 22.05 kHz), same duration as the input
 
 Run: `uv run uvicorn app:app --host 127.0.0.1 --port 8000` (or `npm run voice` from the repo root).
-Privacy: uploads go to a temp file that is deleted after each request; audio content is never logged.
+Privacy: uploads go to a temp file that is deleted after each request (leftovers from a crash are wiped at
+startup); audio content is never logged. Requests from web pages (any Origin header) are refused.
 """
 from __future__ import annotations
 
@@ -14,20 +15,22 @@ import io
 import json
 import logging
 import os
+import shutil
 import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Protocol
 
 import soundfile as sf
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import Response
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse, Response
 
 HERE = Path(__file__).resolve().parent
 VOICES_DIR = HERE / "voices"
 MAX_UPLOAD_BYTES = int(os.environ.get("MAX_UPLOAD_MB", "200")) * 1024 * 1024
 DEFAULT_STEPS = int(os.environ.get("DIFFUSION_STEPS", "15"))
 OUT_SR = 22050
+TMP_DIR = Path(tempfile.gettempdir()) / "anon-voice-service"  # holds real-voice uploads while they convert
 log = logging.getLogger("voice-service")
 
 PUBLIC_FIELDS = ("id", "name", "description", "register", "accent", "dataset", "speaker_id", "license", "source_url")
@@ -63,6 +66,7 @@ def create_app(engine: EngineLike | None = None, voices_dir: Path = VOICES_DIR, 
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
+        shutil.rmtree(TMP_DIR, ignore_errors=True)  # uploads left behind by a crash or power loss
         if state["engine"] is None:
             try:
                 from engine import Engine
@@ -71,11 +75,19 @@ def create_app(engine: EngineLike | None = None, voices_dir: Path = VOICES_DIR, 
                 log.info("models loaded on %s in %.1f s (anonymous voice: %s)", eng.device, eng.load_seconds,
                          "yes" if eng.v2 is not None else f"no ({eng.v2_error or 'disabled'})")
             except Exception as e:  # keep serving /health so the server can show a clear message
-                state["error"] = f"{type(e).__name__}: {e}"[:300]
+                state["error"] = f"model load failed: {type(e).__name__} (see the service log)"
                 log.exception("model load failed")
         yield
 
     app = FastAPI(title="anon-voice-studio voice service", lifespan=lifespan)
+
+    @app.middleware("http")
+    async def no_browser_requests(request: Request, call_next):
+        # Only the Node server calls this service. Browsers attach Origin to cross-site POSTs, so refusing it
+        # stops any web page (or DNS rebinding) from driving the GPU through 127.0.0.1.
+        if "origin" in request.headers:
+            return JSONResponse({"detail": "browser requests are not allowed"}, status_code=403)
+        return await call_next(request)
 
     def available() -> list[dict]:
         eng = state["engine"]
@@ -116,7 +128,8 @@ def create_app(engine: EngineLike | None = None, voices_dir: Path = VOICES_DIR, 
         if not -12 <= pitch_shift <= 12:
             raise HTTPException(422, "pitch_shift must be between -12 and 12 semitones")
 
-        fd, tmp = tempfile.mkstemp(prefix="avs-vc-", suffix=Path(audio.filename or "in.wav").suffix[:8] or ".wav")
+        TMP_DIR.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix="avs-vc-", suffix=".wav", dir=TMP_DIR)  # decoders sniff the content
         try:
             size = 0
             with os.fdopen(fd, "wb") as f:
@@ -132,15 +145,15 @@ def create_app(engine: EngineLike | None = None, voices_dir: Path = VOICES_DIR, 
             except ValueError as e:
                 raise HTTPException(422, str(e)[:200]) from None
             except Exception as e:
-                # Message only (no audio, no paths beyond the exception text); full trace stays in the service log.
+                # Exception type only: its text can hold local paths. The full trace stays in the service log.
                 log.exception("conversion failed for voice %s", voice_id)
                 status = 507 if "out of memory" in str(e).lower() else 500
-                raise HTTPException(status, f"conversion failed: {type(e).__name__}: {str(e)[:200]}") from None
+                raise HTTPException(status, f"conversion failed: {type(e).__name__}") from None
         finally:
             try:
                 os.remove(tmp)
             except OSError:
-                pass
+                log.warning("could not delete a temp upload in %s; it is wiped at the next start", TMP_DIR)
         buf = io.BytesIO()
         sf.write(buf, wav, OUT_SR, subtype="PCM_16", format="WAV")
         return Response(buf.getvalue(), media_type="audio/wav")
