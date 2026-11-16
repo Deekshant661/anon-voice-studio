@@ -33,7 +33,7 @@ CLI: `npm run cli -- --audio in.m4a --bg pic.jpg --provider dsp --voice deep --o
 ## Seed-VC voice service (`voice-service/`)
 FastAPI wrapper around [Seed-VC](https://github.com/Plachtaa/seed-vc) (submodule, pinned). Models load once at startup; device is auto-detected (CUDA, then Apple MPS, then CPU).
 - `GET /health`, `GET /voices`, `POST /convert` (multipart `audio`, `voice_id`, optional `diffusion_steps`, `pitch_shift`) -> WAV of the same length.
-- Voices: 6 reference speakers from the VCTK corpus (CC BY 4.0, see `voice-service/voices/voices.json` for speaker, accent, licence and source; rebuild with `uv run --group tools python scripts/fetch_voices.py`), plus **Anonymous** (Seed-VC V2 with no reference speaker: random timbre and an averaged accent and rhythm; NVIDIA GPU only by default).
+- Voices: 6 reference speakers from the VCTK corpus (CC BY 4.0, see `voice-service/voices/voices.json` for speaker, accent, licence and source; rebuild with `uv run --group tools python scripts/fetch_voices.py`), plus **Anonymous** (Seed-VC V2 with no reference speaker: random timbre and an averaged accent and rhythm; on by default only with an NVIDIA GPU of 8 GB or more, since it needs about 4.7 GB of VRAM).
 - Tests: `cd voice-service && uv run pytest` (fake engine, no GPU needed). Benchmark: `uv run python scripts/bench.py <clip.wav>`.
 - Rented GPU: `voice-service/Dockerfile` (`docker run --gpus all -p 8000:8000 -v avs-models:/models ...`), then set `VOICE_SERVICE_URL`. It has no auth, so reach it through an SSH tunnel.
 - If model downloads fail with "connection reset", set `FORCE_IPV4=1` in `.env` (some networks have a broken IPv6 route to huggingface.co).

@@ -27,7 +27,23 @@ Plan amendments approved 2026-10-05 (see the end of PLAN.md discussion; summary 
   - Bugs found and fixed while driving it: (1) the shortcut showed stale prefs after a render in the same session; (2) relative DATA_DIR resolved to server/data (npm runs from server/), now resolved from the repo root.
   - `npm run dev` serves on the LAN (vite --host); checked http://192.168.225.6:5173 from this Mac. **On your phone: same Wi-Fi, open http://<this Mac's IP>:5173.**
   - oxlint: 2 react(refs) warnings in App.tsx are false positives (handlers that touch the audio ref only on click).
-- [ ] M2 Seed-VC: next, on Windows (WINDOWS_SETUP.md section 6)
+- [~] M2 Seed-VC (branch m2-seedvc, pushed, **not merged; /review and /qa still to run**): built and checked 2026-11-16 on the Windows laptop (RTX 3050 Laptop, 4 GB VRAM, 16 GB RAM).
+  - Speed: 22.6 s clip in **7.7 s at 15 diffusion steps** (11.7 s at 25), peak 1.5 GB VRAM, models load in ~10 s once downloaded. Default is therefore 15 steps (`DIFFUSION_STEPS` / `SEEDVC_DIFFUSION_STEPS`). **Owner still has to judge 15 vs 25 by ear** (`data/fixtures/bench/*_15.wav` vs `*_25.wav`).
+  - CLI: `--provider seedvc --voice linnet` on the 20 s clip -> 1080p h264/aac MP4, 22.600 s, 17 s wall time.
+  - Long audio: 5 min fixture, 8 chunks, 194 s wall time, output 301.767 s vs 301.744 s source. Envelope compared with the source in 30 s windows: constant 0.05 s lag, no dropouts, loud sample jumps spread evenly (not clustered at the 7 joins). **Listening for seams: pending owner** (`data/fixtures/bench/cli_basalt_5min.mp4`).
+  - Web UI driven in a headless browser: Seed-VC listed, 3 previews (Basalt/Moss/Harbor) in ~25 s, pick Moss, render -> 1080p MP4 22.600 s, no console errors, original deleted.
+  - Tests: 28 node tests (9 new for `seedvc.ts`, HTTP mocked), 14 pytest tests for the service with a fake engine.
+  - Voices: 6 from VCTK 0.92 (CC BY 4.0), register checked by measured median F0. See `voice-service/voices/voices.json`.
+  - "Anonymous" (Seed-VC V2) works but peaks at **4.7 GB VRAM**: on this 4 GB card it took 128-168 s for the 20 s clip. So V2 now defaults to on only for GPUs of 7 GB or more (`ENABLE_V2=1` forces it).
+  - Decisions: lean V1 loader in `engine.py` instead of seed-vc's `seed_vc_wrapper.py` (that loads the singing model and two vocoders too); venv and model weights live in `%LOCALAPPDATA%\anon-voice-studio\` because the repo is in OneDrive; `FORCE_IPV4=1` in `.env` because IPv6 to huggingface.co is broken on this network; model output is scaled down when it overshoots full scale (it was hard-clipping a few samples).
+  - Not done: Dockerfile is untested; `/review` and `/qa` not run; nobody has listened to any output yet.
+  - `.env` now has `DEFAULT_PROVIDER=seedvc`.
+
+## Status 2026-11-16
+- M2 is functionally working on `m2-seedvc` (see above). Next: owner listens, then /review + /qa, then ask the owner about merging into main.
+- The laptop switched off without warning on 2026-11-15 during a benchmark (also once on 2026-11-10 before any GPU work). Cause unknown. `scripts/bench.py` now appends every step to `data/fixtures/bench/bench.log`, synced to disk.
+- RAM is the practical limit: with Chrome and several VS Code windows open there is under 2 GB free and Claude Code kills background jobs. Close them before running the voice service.
+- Owner has not yet done the phone test (WINDOWS_SETUP.md section 5).
 
 ## Status 2026-11-03
 - Code moved to a private personal repo: https://github.com/Deekshant661/anon-voice-studio (commits authored as deekshant661@gmail.com). `main` = all milestones through M5 + M6.

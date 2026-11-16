@@ -113,7 +113,9 @@ class Engine:
         t0 = time.time()
         self._load_v1()
         if enable_v2 is None:
-            enable_v2 = os.environ.get("ENABLE_V2", "1" if self.device.type == "cuda" else "0") == "1"
+            # V2 peaks at ~4.7 GB of VRAM: on a 4 GB card it spills into shared memory and runs ~7x slower than real time.
+            big_gpu = self.device.type == "cuda" and torch.cuda.get_device_properties(0).total_memory >= 7 * 2**30
+            enable_v2 = os.environ.get("ENABLE_V2", "1" if big_gpu else "0") == "1"
         self.v2 = None
         self.v2_error: str | None = None
         if enable_v2:

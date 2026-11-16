@@ -41,7 +41,7 @@ After the first time, "Same as last time" makes this **choose a file plus one ta
 | M4 Server API + job queue | done |
 | M6 ElevenLabs provider | done, tested against the real API |
 | M5 Web UI (phone-first) | done, tested in a headless browser. **Not yet tried on a real phone.** |
-| **M2 Seed-VC voice service** | **not started: the main job on Windows** (section 6) |
+| **M2 Seed-VC voice service** | **built and working on branch `m2-seedvc` (2026-11-16), not merged.** Left: owner listens, `/review`, `/qa`. See section 6.6 |
 | M7 Extras (subtitles, title card, thumbnails, batch) | only after the owner confirms M5 works for them |
 
 `main` contains everything. The `m1-cli` ... `m5-web-ui` branches are the milestone history and can be ignored.
@@ -194,6 +194,22 @@ uv run uvicorn app:app --host 127.0.0.1 --port 8000
 - Unit tests for `seedvc.ts` with the HTTP layer mocked (copy the pattern in `server/src/voice/elevenlabs.test.ts`).
 - Then set `DEFAULT_PROVIDER=seedvc` in `.env`.
 
+### 6.6 What was built (2026-11-16) and how to run it
+
+Results are in PROGRESS.md under M2. To run it on this laptop:
+
+```powershell
+git submodule update --init          # once, fetches voice-service/seed-vc
+npm run dev:all                      # server :3001 + web :5173 + voice service :8000
+npm run voice                        # or the voice service alone
+```
+
+- First start downloads about 1.8 GB of models into `%LOCALAPPDATA%\anon-voice-studio\models`; the Python env is in `...\anon-voice-studio\venv`. Neither is in the repo (it lives in OneDrive).
+- Check it: `http://127.0.0.1:8000/health` should say `"device":"cuda"`.
+- Benchmark: from `voice-service/`, `uv run python scripts/bench.py ..\data\fixtures\speech20.wav --steps 15 --voices basalt,linnet`. Every step is appended to `data\fixtures\bench\bench.log`. Set `UV_PROJECT_ENVIRONMENT` and `MODEL_DIR` to the two folders above first (`npm run voice` does this for you).
+- Test audio: `uv run --group tools python scripts/fetch_voices.py --fixtures` rebuilds the voices and writes `data/fixtures/speech20.wav` and `speech5min.wav`.
+- Differences from 6.2: seed-vc now ships a Python class (`seed_vc_wrapper.py`), but it also loads the 44 kHz singing model, so `engine.py` loads only the V1 speech path. V2 needs a reference clip path even in anonymization mode (any clip; it is ignored). Seed-VC imports `descript-audio-codec` and `matplotlib`, which its inference path needs.
+
 ---
 
 ## 7. How to work (the owner's rules for this project)
@@ -217,6 +233,13 @@ uv run uvicorn app:app --host 127.0.0.1 --port 8000
 - The test script's glob is quoted so Node expands it (works in Windows `cmd`).
 - oxlint shows 2 `react(refs)` warnings in `web/src/App.tsx`. They're false positives: the handlers touch the audio ref only on click.
 - Tests generate their own fixtures with ffmpeg (`-f lavfi -i sine=...`), so they run on any OS. For manual tests, use a real phone recording.
+- **This laptop (RTX 3050, 4 GB VRAM, 16 GB RAM):** Seed-VC V1 uses 1.5 GB VRAM and is fast. V2 ("Anonymous") needs 4.7 GB, spills into shared memory and takes over 2 minutes per 20 s, so it is off by default below 7 GB.
+- **Free RAM before starting the voice service:** aim for 5 GB. Chrome and extra VS Code windows take it all, and Claude Code then kills background jobs.
+- **huggingface.co over IPv6 is broken on this network** (connection reset). `FORCE_IPV4=1` in `.env` fixes it. Large downloads also drop midway; rerunning resumes them.
+- **New PowerShell calls don't see winget-installed tools** (ffmpeg, uv, bun) until PATH is re-read from the registry, or a new terminal is opened.
+- **The web UI selects `DEFAULT_PROVIDER` at step 2.** When testing with a browser, make sure ElevenLabs is not the selected provider before pressing "Generate previews", or it spends credits.
+- gstack on this machine has no `/investigate`; use `superpowers:systematic-debugging`. `/browse` uses gstack's headless browser on Windows.
+- The laptop has switched off without warning twice (2026-11-10, 2026-11-15). Keep it plugged in for long renders and commit before heavy GPU runs.
 
 ---
 
@@ -224,6 +247,7 @@ uv run uvicorn app:app --host 127.0.0.1 --port 8000
 
 - [ ] Owner: test on a real phone (section 5) and listen to a long render for seams.
 - [ ] Owner: decide on a paid ElevenLabs plan vs relying on Seed-VC, and check the licence.
-- [ ] M2 Seed-VC (section 6).
+- [ ] M2 Seed-VC: owner listens to `data/fixtures/bench/` (15 vs 25 steps, 5-min seams), then `/review`, `/qa`, then ask about merging `m2-seedvc` into `main`.
+- [ ] M2: build and run the Dockerfile once (untested).
 - [ ] Clear old test outputs from `data/` whenever you like (they're gitignored).
 - [ ] M7 extras: only after the owner confirms M5 works for them.
