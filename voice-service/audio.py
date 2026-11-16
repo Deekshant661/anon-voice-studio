@@ -15,4 +15,7 @@ def match_length(wav: np.ndarray, n: int) -> np.ndarray:
         wav = librosa.effects.time_stretch(wav, rate=len(wav) / n)
     if len(wav) < n:
         wav = np.pad(wav, (0, n - len(wav)))
-    return wav[:n]
+    wav = wav[:n]
+    # The model can overshoot full scale; scale down rather than let the 16-bit WAV writer hard-clip it.
+    peak = float(np.abs(wav).max()) if len(wav) else 0.0
+    return wav * (0.98 / peak) if peak > 0.98 else wav

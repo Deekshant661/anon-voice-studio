@@ -151,3 +151,8 @@ def test_match_length_pads_trims_and_stretches():
     out = match_length(long, n)
     assert len(out) == n
     assert np.abs(out[-SR // 10:]).max() > 0.1, "stretched, not cut: the end is still there"
+
+
+def test_match_length_scales_down_overshoot_instead_of_clipping():
+    out = match_length(np.array([0.5, -2.0, 1.0], dtype=np.float32), 3)
+    assert abs(float(np.abs(out).max()) - 0.98) < 1e-6 and abs(out[0] / out[1] + 0.25) < 1e-6
