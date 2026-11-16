@@ -1,0 +1,50 @@
+[project]
+name = "anon-voice-service"
+version = "0.1.0"
+description = "Seed-VC voice conversion behind HTTP for anon-voice-studio (GPL-3.0 code stays in this process)"
+requires-python = ">=3.10,<3.11"
+dependencies = [
+  # HTTP
+  "fastapi>=0.115",
+  "uvicorn>=0.32",
+  "python-multipart>=0.0.12",
+  # Seed-VC inference deps (subset of seed-vc/requirements.txt: no GUI, training or eval packages)
+  "torch==2.4.0",
+  "torchaudio==2.4.0",
+  "numpy==1.26.4",
+  "scipy==1.13.1",
+  "librosa==0.10.2",
+  "soundfile==0.12.1",
+  "transformers==4.46.3",
+  "huggingface-hub>=0.28.1,<1",
+  "munch==4.0.0",
+  "einops==0.8.0",
+  "pyyaml",
+  "hydra-core==1.3.2",
+  "pydub==0.25.1",
+  "tqdm",
+  "matplotlib>=3.8,<3.10",
+  "descript-audio-codec==1.0.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "httpx>=0.27"]
+tools = ["pyarrow>=17"]  # scripts/fetch_voices.py only
+
+[tool.uv]
+package = false
+
+# CUDA 12.4 wheels on Windows/Linux (NVIDIA); regular PyPI wheels on macOS (MPS/CPU).
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu124", marker = "sys_platform != 'darwin'" }]
+torchaudio = [{ index = "pytorch-cu124", marker = "sys_platform != 'darwin'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu124"
+url = "https://download.pytorch.org/whl/cu124"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+filterwarnings = ["ignore::DeprecationWarning:starlette.*", "ignore:Using `httpx`"]

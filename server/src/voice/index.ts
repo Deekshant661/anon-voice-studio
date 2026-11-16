@@ -1,8 +1,10 @@
 import { dsp } from './dsp.ts';
 import { elevenlabs } from './elevenlabs.ts';
 import type { VoiceProvider } from './provider.ts';
+import { seedvc } from './seedvc.ts';
 
-const providers: Record<string, VoiceProvider> = { elevenlabs, dsp };
+// Order = order of the provider selector in the UI: free AI voice first, paid second, DSP fallback last.
+const providers: Record<string, VoiceProvider> = { seedvc, elevenlabs, dsp };
 
 export const providerIds = () => Object.keys(providers);
 

@@ -6,3 +6,6 @@ __pycache__/
 .DS_Store
 dist/
 voice-service/venv/
+voice-service/.venv/
+voice-service/checkpoints/
+voice-service/.pytest_cache/

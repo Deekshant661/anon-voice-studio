@@ -1,0 +1,7 @@
+.venv
+checkpoints
+seed-vc/checkpoints
+seed-vc/.git
+tests
+__pycache__
+**/*.pyc

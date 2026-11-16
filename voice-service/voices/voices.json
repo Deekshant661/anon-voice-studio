@@ -1,0 +1,137 @@
+{
+  "voices": [
+    {
+      "id": "basalt",
+      "name": "Basalt",
+      "description": "Low and calm, southern English",
+      "register": "lower",
+      "file": "basalt.flac",
+      "dataset": "CSTR VCTK Corpus v0.92 (Yamagishi, Veaux, MacDonald 2019, doi:10.7488/ds/2645)",
+      "speaker_id": "p226",
+      "accent": "English (Surrey)",
+      "license": "CC BY 4.0",
+      "source_url": "https://datashare.ed.ac.uk/handle/10283/3443",
+      "mirror_url": "https://huggingface.co/datasets/sanchit-gandhi/vctk",
+      "utterances": [
+        "p226_025_mic1",
+        "p226_026_mic1",
+        "p226_027_mic1",
+        "p226_028_mic1",
+        "p226_029_mic1"
+      ]
+    },
+    {
+      "id": "moss",
+      "name": "Moss",
+      "description": "Low and steady, Scottish",
+      "register": "lower",
+      "file": "moss.flac",
+      "dataset": "CSTR VCTK Corpus v0.92 (Yamagishi, Veaux, MacDonald 2019, doi:10.7488/ds/2645)",
+      "speaker_id": "p237",
+      "accent": "Scottish (Fife)",
+      "license": "CC BY 4.0",
+      "source_url": "https://datashare.ed.ac.uk/handle/10283/3443",
+      "mirror_url": "https://huggingface.co/datasets/sanchit-gandhi/vctk",
+      "utterances": [
+        "p237_025_mic1",
+        "p237_026_mic1",
+        "p237_027_mic1",
+        "p237_028_mic1",
+        "p237_029_mic1"
+      ]
+    },
+    {
+      "id": "harbor",
+      "name": "Harbor",
+      "description": "Low-mid and plain, American",
+      "register": "lower",
+      "file": "harbor.flac",
+      "dataset": "CSTR VCTK Corpus v0.92 (Yamagishi, Veaux, MacDonald 2019, doi:10.7488/ds/2645)",
+      "speaker_id": "p311",
+      "accent": "American (Iowa)",
+      "license": "CC BY 4.0",
+      "source_url": "https://datashare.ed.ac.uk/handle/10283/3443",
+      "mirror_url": "https://huggingface.co/datasets/sanchit-gandhi/vctk",
+      "utterances": [
+        "p311_025_mic1",
+        "p311_026_mic1",
+        "p311_027_mic1",
+        "p311_028_mic1",
+        "p311_029_mic1",
+        "p311_030_mic1"
+      ]
+    },
+    {
+      "id": "linnet",
+      "name": "Linnet",
+      "description": "Higher and soft, Irish",
+      "register": "higher",
+      "file": "linnet.flac",
+      "dataset": "CSTR VCTK Corpus v0.92 (Yamagishi, Veaux, MacDonald 2019, doi:10.7488/ds/2645)",
+      "speaker_id": "p288",
+      "accent": "Irish (Dublin)",
+      "license": "CC BY 4.0",
+      "source_url": "https://datashare.ed.ac.uk/handle/10283/3443",
+      "mirror_url": "https://huggingface.co/datasets/sanchit-gandhi/vctk",
+      "utterances": [
+        "p288_025_mic1",
+        "p288_026_mic1",
+        "p288_027_mic1",
+        "p288_028_mic1",
+        "p288_029_mic1"
+      ]
+    },
+    {
+      "id": "willow",
+      "name": "Willow",
+      "description": "Higher and clear, Scottish",
+      "register": "higher",
+      "file": "willow.flac",
+      "dataset": "CSTR VCTK Corpus v0.92 (Yamagishi, Veaux, MacDonald 2019, doi:10.7488/ds/2645)",
+      "speaker_id": "p234",
+      "accent": "Scottish (West Dumfries)",
+      "license": "CC BY 4.0",
+      "source_url": "https://datashare.ed.ac.uk/handle/10283/3443",
+      "mirror_url": "https://huggingface.co/datasets/sanchit-gandhi/vctk",
+      "utterances": [
+        "p234_025_mic1",
+        "p234_026_mic1",
+        "p234_027_mic1",
+        "p234_028_mic1",
+        "p234_029_mic1"
+      ]
+    },
+    {
+      "id": "juniper",
+      "name": "Juniper",
+      "description": "Higher and bright, New Zealand",
+      "register": "higher",
+      "file": "juniper.flac",
+      "dataset": "CSTR VCTK Corpus v0.92 (Yamagishi, Veaux, MacDonald 2019, doi:10.7488/ds/2645)",
+      "speaker_id": "p335",
+      "accent": "NewZealand (English)",
+      "license": "CC BY 4.0",
+      "source_url": "https://datashare.ed.ac.uk/handle/10283/3443",
+      "mirror_url": "https://huggingface.co/datasets/sanchit-gandhi/vctk",
+      "utterances": [
+        "p335_025_mic1",
+        "p335_026_mic1",
+        "p335_027_mic1",
+        "p335_028_mic1",
+        "p335_029_mic1"
+      ]
+    },
+    {
+      "id": "anonymous",
+      "name": "Anonymous",
+      "register": "neutral",
+      "engine": "v2",
+      "description": "An average voice with your accent smoothed out (Seed-VC V2, no reference speaker)",
+      "file": null,
+      "dataset": null,
+      "speaker_id": null,
+      "license": null,
+      "source_url": null
+    }
+  ]
+}
