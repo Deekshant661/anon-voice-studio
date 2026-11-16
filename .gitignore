@@ -9,3 +9,4 @@ voice-service/venv/
 voice-service/.venv/
 voice-service/checkpoints/
 voice-service/.pytest_cache/
+.impeccable/hook.cache.json

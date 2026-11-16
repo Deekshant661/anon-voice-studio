@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "web/src/index.css"
+        ],
+        "createdAt": "2026-11-16T16:15:43.199Z",
+        "reason": "DESIGN.md line 105 specifies it: 'Warning note: warning-colored left rule plus text'; written 2026-10-06 in the M5 design, not changed this session"
+      }
+    ]
+  }
+}
